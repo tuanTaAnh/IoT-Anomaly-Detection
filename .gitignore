@@ -1,0 +1,11 @@
+/.idea
+__pycache__/
+
+/evaluation/llm/runs/
+/.venv-llm-benchmark/
+
+/evaluation/time_series/sensor_readings.json
+/evaluation/time_series/ground_truth.csv
+/evaluation/time_series/runtime/
+
+.DS_Store
