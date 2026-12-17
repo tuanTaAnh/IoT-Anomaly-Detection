@@ -1,0 +1,66 @@
+.benchmark-controls { align-items: end; }
+.benchmark-controls select { max-width: 100%; }
+.benchmark-icon { font-size: 1.05rem; line-height: 1; }
+.benchmark-results .table-wrapper { max-height: none; }
+.benchmark-results td { white-space: normal; }
+.benchmark-results th { position: static; }
+.benchmark-results .benchmark-family, .benchmark-results .ticket-state { white-space: nowrap; }
+.benchmark-overview { padding: 18px; margin-bottom: 16px; }
+.benchmark-overview h2, .benchmark-overview h3 { margin: 0 0 10px; }
+.benchmark-overview h3 { margin-top: 16px; }
+.benchmark-overview p { margin: 8px 0 0; color: var(--muted); }
+.benchmark-run-info, .benchmark-metrics, .benchmark-case-details .benchmark-scores {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 24px;
+  margin: 0;
+}
+.benchmark-run-info dt, .benchmark-metrics dt { font-weight: 600; }
+.benchmark-run-info dd, .benchmark-metrics dd { margin: 3px 0 0; }
+.benchmark-metrics dd { font-size: 1.15rem; font-weight: 700; }
+.benchmark-comment span {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+.benchmark-document { margin-top: 4px; }
+.benchmark-case-toggle {
+  border: 0;
+  border-radius: 5px;
+  padding: 5px 8px;
+  background: #eaf1ff;
+  color: var(--blue);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.benchmark-case-arrow::before { content: '▸'; margin-right: 5px; }
+.benchmark-case-toggle[aria-expanded="true"] .benchmark-case-arrow::before { content: '▾'; }
+.benchmark-case-details {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+.benchmark-case-details section {
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+}
+.benchmark-case-details h3 { margin: 0 0 12px; }
+.benchmark-case-details dl { margin: 0; overflow-wrap: anywhere; }
+.benchmark-case-details dt { font-weight: 700; }
+.benchmark-case-details dd { margin: 4px 0 12px; line-height: 1.55; }
+.benchmark-case-details ul { margin: 0; padding-left: 18px; }
+.benchmark-case-details summary { color: var(--blue); cursor: pointer; }
+.benchmark-case-details pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+.benchmark-input-table { overflow-x: auto; margin: 12px 0; }
+.benchmark-input-table th, .benchmark-input-table td { padding: 6px 8px; }
+.benchmark-input-table tbody th { background: transparent; }
+@media (max-width: 800px) {
+  .sidebar nav { flex-wrap: wrap; }
+  .benchmark-case-details { grid-template-columns: minmax(0, 1fr); }
+}

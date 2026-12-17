@@ -1,0 +1,3 @@
+Data needed for performance trending
+
+Select recorded parameters that describe the condition or performance under review. Sampling frequency depends on the application: some comparisons use steady-state readings, while others require an operating history. Check which records and operating conditions are available before drawing a conclusion from a short time window.

@@ -1,0 +1,3 @@
+Phase voltage, current and heating
+
+Unequal line voltages on a three-phase supply can produce a larger imbalance in motor currents and additional heating. Evaluating this mechanism requires the individual line-to-line voltages. A change in one recorded voltage channel is insufficient to establish phase imbalance.

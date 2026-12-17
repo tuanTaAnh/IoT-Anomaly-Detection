@@ -1,0 +1,3 @@
+Suction conditions and vibration
+
+Insufficient inlet pressure can allow cavitation in a centrifugal pump. Cavitation may increase vibration. Low-flow recirculation can produce similar impeller damage. An outlet pressure reading alone leaves the suction condition unresolved.

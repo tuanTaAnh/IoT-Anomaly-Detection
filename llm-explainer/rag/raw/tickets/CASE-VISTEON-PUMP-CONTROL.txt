@@ -1,0 +1,3 @@
+External case study: process demand and pump flow
+
+At Visteon’s Nashville glass plant, the former system typically ran two pumps at full load. Variable-speed control subsequently allowed a single pump to meet demand, and average flow decreased from 5,200 to 3,125 gpm. This external case illustrates a flow change associated with control strategy; its values describe the Nashville installation only.

@@ -1,0 +1,3 @@
+Limits of temperature and vibration observations
+
+Temperature and vibration observations alone can leave electrical motor conditions unresolved. Motor analysis methods provide additional evidence about winding and other conditions. When existing monitoring data cannot distinguish explanations, review any specialist diagnostic results already available.

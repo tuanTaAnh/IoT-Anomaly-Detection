@@ -1,0 +1,3 @@
+Operating point of a centrifugal pump
+
+At a given speed, increasing system backpressure generally reduces the flow a centrifugal pump delivers. The head-versus-flow curve describes this relationship. Compare the operating point with the applicable pump curve when interpreting concurrent changes in flow and pressure.
