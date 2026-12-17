@@ -1,65 +1,49 @@
 # Industrial IoT Anomaly Detection
 
-## 1. Project Overview
+[Watch the demo](https://www.youtube.com/watch?v=-DDdjNUU2vg) · [Run locally](#3-getting-started) · [View results](#4-experiments-and-results) · [Training notebook](training/train_anomaly_detectors.ipynb)
 
-### 1.1. Introduction
+## 1. Project overview
 
-When a pump starts an unusual behavior, maintenance teams need to know what changed and what to inspect. This project replays eight sensor signals from pump experiments in order to an operator can follow an incident from its first reading and automatically create an alert ticket. An Isolation Forest scores the readings in 30-second windows. When several consecutive windows cross the alert threshold, the dashboard opens a ticket. A local language model, which is now Qwen 3.5 in this Demo, explains the alert using sensor evidence, maintenance history and retrieved technical references. Operators could inspect that evidence before acting. Engineers can use the same recordings to compare detector settings and measure how often the system catches a fault.
+This prototype helps maintenance teams investigate unusual pump behaviour. It replays sensor readings from the SKAB pump testbed, detects anomalies and opens maintenance tickets. Each ticket shows what changed, what to check next and which sources support the explanation.
 
-### 1.2. Key Features
+| Feature | How it works |
+| --- | --- |
+| **Live monitoring** | Kafka streams eight sensor channels to the processor and dashboard. |
+| **Model selection** | MLflow tracks experiments and registers Isolation Forest and One-Class SVM. |
+| **A/B simulation** | The processor routes each valid window to one detector, targeting 70% Champion and 30% Challenger. |
+| **Automatic tickets** | Three consecutive abnormal predictions for the same machine trigger an alert. The backend opens a ticket immediately. |
+| **Alert explanations** | Qwen 3.5 4B uses sensor readings, maintenance history and technical references retrieved through pgvector. The ticket updates when the explanation is ready. |
 
-- Monitor live sensor readings, receives notifications and open anomaly tickets.
-- Inspect the detector score, model version, LLM explanation and supporting evidence for each alert.
-- View alert statistics, compare detectors in the MLflow and review explanation benchmarks.
+**Reference replay:** The system detected **11 of 14 incidents** with **6 false alerts**. The median detection delay was **100 seconds** among detected incidents, measured on the original sensor timeline.
 
-## 2. Project Structure
+## 2. System architecture
 
-### 2.1. Repository Structure
+![Sensor replay through Kafka, model inference, ticket creation and retrieval-based explanations](Diagram.png)
 
-```text
-IoT-Anomaly-Detection/
-├── admin-backend/
-├── admin-frontend/
-├── machine-simulator/
-├── iot-processor/
-├── llm-explainer/
-│   ├── prompt/
-│   ├── rag/
-│   └── src/
-├── training/
-│   ├── train_anomaly_detectors.ipynb
-│   ├── config.py
-│   └── mlflow_tools/
-├── evaluation/llm/
-├── postgres/init/
-└── deployment/compose.yaml
-```
+<details>
+<summary>Repository structure and module responsibilities</summary>
 
-### 2.2. System Architecture
+| Directory | Responsibility |
+| --- | --- |
+| [machine-simulator](machine-simulator/) | Replay timestamped readings to the Kafka topic `telemetry`. |
+| [iot-processor](iot-processor/) | Build windows, route predictions and publish `model.predictions` and `anomaly.detected`. |
+| [llm-explainer](llm-explainer/) | Retrieve evidence and generate explanations locally through Ollama. |
+| [admin-backend](admin-backend/) | Manage tickets and evaluation results through FastAPI, REST and WebSocket. |
+| [admin-frontend](admin-frontend/) | Display live readings, model statistics, tickets and benchmark results in React. |
+| [training](training/) | Train, calibrate, compare and deploy both detectors. |
+| [evaluation](evaluation/) | Evaluate streaming predictions, document retrieval and generated explanations. |
+| [postgres/init](postgres/init/) | Initialise PostgreSQL tables and pgvector. |
+| [deployment](deployment/) | Configure the services in [Docker Compose](deployment/compose.yaml). |
 
-![Pump telemetry, anomaly detection and alert explanations in the admin dashboard](Diagram.png)
+</details>
 
-### 2.3. Main Modules
+## 3. Getting started
 
-| Module | Responsibility | Technologies |
-| --- | --- | --- |
-| Machine Simulator | Replay held-out pump recordings | Python, Kafka |
-| IoT Processor | Score sensor windows and issue alerts | Python, Isolation Forest |
-| LLM Explainer | Retrieve evidence and explain alerts | PostgreSQL, pgvector, Ollama |
-| Admin Backend | Stream events and serve tickets and statistics | FastAPI, WebSocket |
-| Admin Frontend | Display live readings, tickets and benchmark reviews | React |
-| Training | Fit, evaluate and register detectors | Jupyter, scikit-learn, MLflow |
-| Evaluation | Benchmark retrieval and generated explanations | Python |
+Use **macOS or Linux** with Bash or Zsh, Git, Conda, Docker Compose v2 and Ollama. Start Docker and Ollama first. The commands below assume Docker Desktop and a fresh clone. On Linux, ensure containers can reach the host's Ollama service at `host.docker.internal:11434`.
 
-## 3. Getting Started
+### 3.1 Set up the environment
 
-### 3.1. Prerequisites
-
-Install Git, Conda, Docker Desktop with Compose, and Ollama. Start Docker Desktop and Ollama. The first run needs internet access for images, models and the dataset.
-
-### 3.2. Environment Setup
-
-Run these commands in a terminal. Keep this terminal at the repository root for the remaining steps.
+Run all commands from the repository root in the same terminal after cloning.
 
 ```bash
 git clone https://github.com/tuanTaAnh/IoT-Anomaly-Detection.git
@@ -70,20 +54,34 @@ python -m pip install -r training/requirements.txt notebook
 export COMPOSE_FILE=deployment/compose.yaml
 ```
 
-### 3.3. Dataset Preparation
+### 3.2 Prepare the data
 
-The notebook reads the pinned SKAB archive from `training/data/skab-source/skab.zip` or downloads it into memory. The split uses whole recordings:
+The notebook downloads the [pinned SKAB archive](https://codeload.github.com/waico/SKAB/zip/b2c0d46c2971dcbfe71e26087b6d231998bb91c2) automatically. To use a local copy, save the ZIP at `training/data/skab-source/skab.zip`. Each recording belongs to one split.
 
-| Dataset | Recordings | Purpose |
-| --- | ---: | --- |
-| Training | 1 | Fit models and preprocessing on healthy windows |
-| Validation | 6 | Choose each algorithm’s parameters, threshold and alert streak |
-| Offline Test | 14 | Compare the frozen valve detectors and select registry roles |
-| Streaming Evaluation | 14 | Evaluate deployment on the separate SKAB `other` group |
+| Split | Recordings | Readings | Purpose |
+| --- | ---: | ---: | --- |
+| Training | 1 | 9,405 | Learn normal behaviour from a healthy pump run. |
+| Validation | 6 | 6,645 | Tune each detector, its threshold and the alert rule. |
+| Offline selection | 14 | 15,827 | Compare the finalists and assign registry roles. |
+| Streaming evaluation | 14 | 14,929 | Test the deployed system on the held-out SKAB `other` group. |
 
-<a id="train-and-register-the-isolation-forest"></a>
+<details>
+<summary>Data dictionary and model inputs</summary>
 
-### 3.4. Model Training and Registration
+| Field | Meaning |
+| --- | --- |
+| `machine_id`, `recording_id` | Pump and recording identifiers. |
+| `timestamp`, `elapsed_seconds` | Measurement time and time since recording start. |
+| `accel_1_rms_g`, `accel_2_rms_g` | Vibration on two channels (g). |
+| `motor_current_a`, `motor_voltage_v` | Motor current (A) and voltage (V). |
+| `outlet_pressure_bar`, `flow_rate_l_min` | Outlet pressure (bar) and flow rate (L/min). |
+| `motor_temp_c`, `fluid_temp_c` | Motor and fluid temperatures (°C). |
+
+Each valid 30-second window contains at least 15 readings. The processor calculates the relative median shift and relative interquartile range for each channel, producing 16 features. The initial 90 seconds establish reference values. The simulator sends sensor data only. Evaluation uses labels stored separately in `evaluation/time_series/ground_truth.csv`.
+
+</details>
+
+### 3.3 Train and register both models
 
 ```bash
 docker compose up -d mlflow
@@ -91,59 +89,134 @@ curl --retry 20 --retry-connrefused --retry-delay 2 -fsS http://localhost:5050/h
 jupyter notebook training/train_anomaly_detectors.ipynb
 ```
 
-Select **Run → Run All Cells**. The notebook tunes Isolation Forest and One-Class SVM on validation, freezes the finalists on validation, selects their roles on the offline recordings and registers both models in MLflow.
+Select **Run → Run All Cells**. Wait for the final cell to finish. In [MLflow](http://localhost:5050), check **Models → skab-anomaly-detector** for the `champion` and `challenger` aliases. The notebook also exports replay readings and ground truth to `evaluation/time_series/`.
 
-Stop Jupyter with Ctrl+C and confirm to return to the terminal. Initialize the legacy streaming assets on a fresh checkout before building Docker:
+Stop Jupyter with **Ctrl+C** and confirm. Prepare the baseline files required by the simulator and processor Docker builds.
 
 ```bash
 python -m training.train_skab
 ```
 
-### 3.5. LLM and Embedding Models
+### 3.4 Set up Qwen and the retrieval index
 
 ```bash
 ollama pull qwen3.5:4b
 ollama pull all-minilm:22m
-```
-
-Qwen generates explanations. All-MiniLM embeds the technical references for retrieval.
-
-### 3.6. Running the Application
-
-Start the database and index the references before starting the replay.
-
-```bash
 docker compose up -d --wait postgres
 docker compose build llm-explainer
 docker compose run --rm --no-deps llm-explainer python src/ingest.py
-docker compose up -d --build
 ```
 
-### 3.7. Accessing the Dashboard
+All-MiniLM embeds ten passages summarised from six published sources. PostgreSQL stores the embeddings with pgvector. The [source manifest](llm-explainer/rag/manifest.json) lists the original documents, URLs and page numbers.
 
-Open the [dashboard](http://localhost:8080). In **Live Monitor**, wait for sensor readings, then open an alert from the notification bell. Once its explanation arrives, select **View LLM evidence**. **Statistics** shows alert counts over time. **Statistics → Model Performance** shows live and completed model evaluations.
+### 3.5 Deploying the Streaming System
 
-### 3.8. Stopping the Application
+The complete system runs in 8 Docker containers:
 
-Use **Stop streaming** to pause the replay. To stop the application and MLflow while keeping their database volumes, run:
+- **Apache Kafka** – Sensor data and event streaming.
+- **PostgreSQL + pgvector** – Data storage and vector similarity search.
+- **MLflow** – Experiment tracking and model registry.
+- **Machine Simulator** – Sensor data replay.
+- **IoT Processor** – Anomaly detection and A/B testing.
+- **LLM Explainer** – Alert explanations using Qwen and RAG.
+- **Admin Backend** – REST APIs and WebSocket updates.
+- **Admin Frontend** – Monitoring and evaluation dashboard.
+
+Run the following commands to start the application and deploy both anomaly detection models:
+
+```bash
+STREAMING_START_PAUSED=true docker compose up -d --build
+python -m training.mlflow_tools.deploy_skab --mode ab --ratio 0.7 --seed 516 --interval 1 --once
+```
+
+The system starts with streaming paused. The IoT Processor uses a target traffic allocation of 70% for the Champion and 30% for the Challenger.
+### 3.6 Explore the dashboard
+
+Open [http://localhost:8080](http://localhost:8080).
+
+1. **Monitor** — Select **Resume streaming**. Readings arrive at approximately 1 Hz, preserving gaps in the source data.
+2. **Statistics → Model Performance** — Check traffic allocation, accuracy, precision, recall, F1 and inference latency. The first prediction normally appears about two minutes into a recording.
+3. **Ticket** — Open an alert and select **View LLM evidence** once the explanation arrives.
+4. **Benchmark** — Run the [explanation benchmark](#43-retrieval-and-explanation-benchmark) to populate this page on a fresh installation.
+
+A full replay takes about **4.5 hours at 1×**. Select a completed replay in **Model Performance** to inspect the final results.
+
+### 3.7 Stop the application
 
 ```bash
 docker compose --profile mlflow down
 ```
 
-## 4. Experiments and Evaluation
+This preserves the database volumes.
 
-### 4.1. Anomaly Detection Evaluation
+## 4. Experiments and results
 
-Rerun the [training notebook](training/train_anomaly_detectors.ipynb) with MLflow running. It fits eight configurations per algorithm, compares their alert rules on validation and compares both frozen finalists on the offline model selection set. Detection rate ranks first, followed by false plus duplicate alerts, delay on jointly detected incidents, F1 and inference latency. This set participates in model selection. The streaming group is reserved for deployment evaluation. The notebook includes data quality checks, sensor plots, the confusion matrix and missed-incident examples.
+### 4.1 Model card and offline selection
 
-### 4.2. MLflow Experiment Tracking
+Both detectors score pump sensor windows. Scores above the detector's threshold indicate an anomaly. Isolation Forest uses the 16 features directly. One-Class SVM standardises them using a scaler fitted on training data.
 
-Open [MLflow](http://localhost:5050), select **skab-anomaly-detection** and filter by the notebook’s comparison ID. Compare false alerts, duplicate alerts and detection delay across runs. Both finalists include offline metrics, the split manifest and the role decision. Under **Models**, open **skab-anomaly-detector** to find the `champion` and `challenger` aliases. Each version accepts the same 16 ordered features and returns an anomaly score and a threshold decision.
+The notebook evaluates eight configurations per algorithm. Both finalists detected all six validation incidents. **Incident detection rate** determined the Champion on the offline selection set.
 
-### 4.3. RAG and LLM Evaluation
+| Offline metric | Isolation Forest | One-Class SVM |
+| --- | ---: | ---: |
+| Role | Champion | Challenger |
+| Incidents detected | **11/14** | 8/14 |
+| Window F1 | **68.19%** | 51.47% |
+| False alerts | 3 | 4 |
+| Duplicate alerts | 6 | 0 |
+| Median detection delay | 120 s | 150 s |
 
-With PostgreSQL, the indexed corpus and Ollama ready, run the 20-case test benchmark from the repository root:
+**Experiment tracking:** Open [MLflow](http://localhost:5050) → **skab-anomaly-detection** and filter by the `comparison_id` printed by the notebook. A new run generates new IDs and registry versions.
+
+<details>
+<summary>Run IDs from the saved notebook</summary>
+
+| Identifier | Value |
+| --- | --- |
+| Comparison | `e8221785-c001-43e1-b7b5-707b6416bf61` |
+| Isolation Forest (v13) | `465c99fbe55a45b2ad74d94220568023` |
+| One-Class SVM (v14) | `409bc4e424384fd6b64a2e44abf7d541` |
+
+The report's dashboard shows an earlier deployment (v7/v8). Use the aliases in your local registry to reproduce the workflow.
+
+</details>
+
+### 4.2 Streaming A/B evaluation
+
+The live processor scores a 30-second window every 10 seconds after the reference period. A seeded draw assigns each valid window to one model. Each model is evaluated only on its assigned windows.
+
+| Reference replay | Isolation Forest | One-Class SVM |
+| --- | ---: | ---: |
+| Windows scored | 974 (68.30%) | 452 (31.70%) |
+| Precision | 82.90% | 79.02% |
+| Recall | 39.90% | 59.47% |
+| F1 | 53.87% | 67.87% |
+| Mean inference latency | 14.29 ms | 4.04 ms |
+
+One-Class SVM had higher recall on its assigned windows. The detectors saw different windows, so the replay alone cannot establish which detector would catch more incidents on identical data.
+
+**System results:** The shared three-prediction rule produced 22 alerts across 14 recordings. Eleven matched distinct incidents, six were false alerts and five were duplicates. The system missed three incidents.
+
+<details>
+<summary>Reproduce incident-level metrics after a complete replay</summary>
+
+Run these commands before shutting down the stack. Use the same deployment for capture and evaluation.
+
+```bash
+docker compose exec -T iot-processor python - < evaluation/time_series/capture.py > /tmp/skab-replay.ndjson
+EXPERIMENT_ID=$(python -c 'import json; print(json.load(open("evaluation/time_series/runtime/active.json"))["experiment_id"])')
+python -m evaluation.time_series.replay_evaluation \
+  "evaluation/time_series/runtime/$EXPERIMENT_ID/manifest.json" /tmp/skab-replay.ndjson
+```
+
+</details>
+
+### 4.3 Retrieval and explanation benchmark
+
+<details>
+<summary>Run the 20-case benchmark</summary>
+
+Run the 20 test cases with PostgreSQL, Ollama and the retrieval index ready.
 
 ```bash
 mkdir -p evaluation/llm/runs
@@ -155,103 +228,30 @@ docker compose run --rm --no-deps -T \
     python -B -u evaluation/llm/benchmark.py rag-run --split test'
 ```
 
-Each run writes automatic metrics to `summary.json`. Complete its `review.csv` using the [benchmark workbook](evaluation/llm/benchmark/llm_explanation_benchmark.xlsx), then select **Benchmark → Refresh runs** in the dashboard.
+</details>
 
-#### Live and completed model evaluation
+| Reference metric | Result |
+| --- | ---: |
+| Expected source retrieved in the top three | 6/18 |
+| Valid output format | 20/20 |
+| Explanations meeting all four review criteria | 15/20 |
 
-Open **Statistics → Model Performance** for the live evaluation or choose a
-completed replay from the dropdown. New deployments score 30-second windows on a
-10-second stride after the 90-second reference period. A seeded draw routes
-each eligible window to one model with a target split of 70/30. The same
-recording can therefore contribute windows to both models. Earlier replay
-results retain their original recording-level allocation and episode metrics.
+Each run creates a folder under `evaluation/llm/runs/`. Check `summary.json` for automatic metrics. Complete `review.csv` using the [benchmark workbook](evaluation/llm/benchmark/llm_explanation_benchmark.xlsx), save it in its original directory, and select **Benchmark → Refresh runs** to display the reviewed results on the dashboard. The review covers observations, possible causes, suggested checks and missing information. Previous review files are stored locally and excluded from Git.
+## 5. Limitations and troubleshooting
 
-The Admin Backend consumes the existing `model.predictions` topic and stores
-deduplicated events in the existing PostgreSQL database. The Backend mounts ground truth read-only and evaluates each routed prediction
-against its source-time label. Inference latency covers model scoring and
-any model-specific scaling. Ticket confirmation uses three consecutive
-abnormal predictions on the same machine. Further positive windows link to
-the open ticket until three consecutive normal windows confirm recovery.
-Each replay cycle has separate metrics and its own model versions.
+The demo uses one pump testbed and simulated maintenance history. Short faults may end before three abnormal predictions accumulate. Operators should verify the evidence behind Qwen's suggestions. The project has not measured downtime reduction on operating equipment.
 
-If a completed Kafka capture is available locally, import it idempotently:
+<details>
+<summary>Troubleshooting</summary>
 
-```bash
-docker compose -f deployment/compose.yaml exec -T -w /app/src admin-backend \
-  python -m services.import_evaluation "/app/evaluation/runtime/$EXPERIMENT_ID/kafka.ndjson"
-```
-
-### 4.4. Evaluation Results
-
-| Reference run | Result |
+| Symptom | First check |
 | --- | --- |
-| Validation tuning | Both finalists detected 6/6 incidents. One-Class SVM had zero false or duplicate alerts. Isolation Forest had one duplicate. |
-| Offline Test, Isolation Forest (Champion) | F1 68.19% across 503 windows. Detected 11/14 episodes with 3 false alerts, 6 duplicates and 120 s median delay. |
-| Offline Test, One-Class SVM (Challenger) | F1 51.47% across 503 windows. Detected 8/14 episodes with 4 false alerts, 0 duplicates and 150 s median delay. |
-| Retrieval on 18 cases with an expected source | Found an expected source in the top three for 6/18 cases (33.33%). |
-| Explanations on 20 test cases | 20/20 met the output schema. 15/20 passed human review in the reference run. |
+| Compose cannot find its configuration | Run `export COMPOSE_FILE=deployment/compose.yaml` from the repository root in each new terminal. |
+| Docker cannot find a model or replay file | Run `python -m training.train_skab` before building the images. |
+| MLflow is unavailable | Check `docker compose logs mlflow` and port 5050. |
+| No model statistics | Confirm the A/B deployment is active, resume streaming and wait for the first valid window. |
+| Explanations are unavailable | Check `ollama list` and `docker compose logs --tail=50 llm-explainer`. |
 
-## 5. Additional Notes
+</details>
 
-### 5.1. Configuration
-
-Detector parameters, artifact paths and registry settings are in [training/config.py](training/config.py). The [Compose file](deployment/compose.yaml) sets the dashboard port, replay speed and Ollama connection. For a demo at approximately 20× speed:
-
-```bash
-SAMPLE_INTERVAL_SECONDS=0.05 docker compose up -d --no-deps machine-simulator
-```
-
-### 5.2. Model Deployment and Rollback
-
-Pause streaming in the dashboard. With MLflow running and the Conda environment active, deploy the legacy Isolation Forest from `skab-isolation-forest` with `python -m training.mlflow_tools.deploy_skab --alias champion`. To roll back, use `python -m training.mlflow_tools.deploy_skab --version N` with the previous version number. Resume streaming and check **Detector provenance** on the next ticket.
-
-The notebook stages simulator-compatible readings in `evaluation/time_series/sensor_readings.json` and source-time labels in `evaluation/time_series/ground_truth.csv`. The current Docker demo continues to use its original fixture.
-
-#### Window-level A/B replay
-
-With the stack and MLflow available, stage both registry aliases and start the
-simulator paused. The command pins exact model versions, calibrates their deployment thresholds using
-validation windows, and records the routing settings in `evaluation/time_series/runtime/<experiment-id>/manifest.json`.
-
-```bash
-python -m training.mlflow_tools.deploy_skab --mode ab --ratio 0.7 --seed 516 --interval 1 --once
-curl -fsS -X PUT http://127.0.0.1:8080/api/streaming \
-  -H 'Content-Type: application/json' -d '{"running":true}'
-docker compose -f deployment/compose.yaml exec -T iot-processor python - \
-  < evaluation/time_series/capture.py > /tmp/skab-replay.ndjson
-```
-
-Evaluate the captured replay with the experiment's immutable manifest:
-
-```bash
-python -m evaluation.time_series.replay_evaluation \
-  evaluation/time_series/runtime/<experiment-id>/manifest.json /tmp/skab-replay.ndjson
-```
-
-Use `--mode production` for 100% Champion traffic. Change `--ratio` to change the
-A/B allocation. Replay intervals `1`, `0.1`, `0.02` and `0.01` correspond to
-1×, 10×, 50× and 100× source speed. Use 1× for the final demo and accelerated speeds for verification. Use `--recording-id SKAB-S01` to replay one
-recording. Re-run deployment to start a new experiment, or restart only
-`machine-simulator` to replay with the same pinned assignment. Capture can
-select a specific replay with `--cycle-id` (when piping the script to Python, use `python - --cycle-id ID`). Restore a prior deployment with `--restore-experiment ID`, or pin exact versions with
-`--champion-version N --challenger-version M` and the desired mode.
-
-### 5.3. Known Limitations
-
-The demo replays a single pump testbed and uses synthetic maintenance records. Short faults can end before three consecutive windows trigger an alert. Explanations suggest checks for an operator to verify. Dashboard statistics reset when the backend restarts.
-
-### 5.4. Troubleshooting
-
-| Symptom | What to check |
-| --- | --- |
-| Compose cannot find its configuration | From the repository root, run `export COMPOSE_FILE=deployment/compose.yaml` in each new terminal. |
-| Docker build reports a missing detector or replay file | Run `python -m training.train_skab`, then rebuild. |
-| MLflow comparison cannot connect | Start `mlflow` with Compose and rerun the notebook. |
-| Explanation is pending or has no retrieved evidence | Check `docker compose logs --tail=50 llm-explainer`, verify both models with `ollama list`, and rerun corpus ingestion if needed. |
-| An older PostgreSQL volume lacks tables or columns | Apply the missing [initialization scripts](postgres/init/) in numeric order, then rerun ingestion. |
-
-### 5.5. Data Sources and References
-
-- Pump data and dataset version used for reproduction. [SKAB dataset](https://doi.org/10.34740/KAGGLE/DSV/1693952) · [Pinned recordings](https://github.com/waico/SKAB/tree/b2c0d46c2971dcbfe71e26087b6d231998bb91c2/data)
-- Technical sources used in alert explanations. [RAG corpus manifest](llm-explainer/rag/manifest.json)
-- Synthetic incidents used to evaluate retrieval and explanation quality. [Benchmark inputs](evaluation/llm/benchmark/benchmark_inputs.jsonl)
+**Sources:** [SKAB dataset](https://doi.org/10.34740/KAGGLE/DSV/1693952) · [Pinned recordings](https://github.com/waico/SKAB/tree/b2c0d46c2971dcbfe71e26087b6d231998bb91c2/data) · [RAG sources](llm-explainer/rag/manifest.json) · [Benchmark inputs](evaluation/llm/benchmark/benchmark_inputs.jsonl)
