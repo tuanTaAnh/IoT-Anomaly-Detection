@@ -1,0 +1,3 @@
+Mechanical contributors to motor vibration
+
+For a vibrating motor, ABB lists misalignment, inadequate support and coupling imbalance as possible contributors. Existing alignment, mounting and coupling records can help distinguish these possibilities. A single acceleration reading does not identify which condition is present.

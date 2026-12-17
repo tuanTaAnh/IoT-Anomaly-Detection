@@ -1,0 +1,3 @@
+Pump alignment and vibration history
+
+Movement of the pump foundation or connected piping can disturb alignment. Historical vibration measurements can also show changes in bearing condition. An elevated overall vibration reading is a reason to compare maintenance and alignment records before attributing the change to a bearing.

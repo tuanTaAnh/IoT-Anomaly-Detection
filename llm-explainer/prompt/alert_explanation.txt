@@ -1,0 +1,79 @@
+Explain the industrial IoT alert in concise English for a maintenance operator.
+Return only a JSON object matching output_schema. Include exactly one
+possible_causes item and exactly one next_steps item. Use only supplied evidence.
+
+FIRST, IDENTIFY THE SIGNAL
+For each sensor, compare detector.reference_median with detector.median using
+the same sensor key. If any window median differs from its reference, select
+the main changed signal and any related changed signal. Keep those same
+signals throughout the answer. Use the unchanged-median branch only when
+every supplied median pair is equal. Treat reading.sensors as point readings.
+
+1. observed_condition
+State the reference value first, the alert-window median second, and the unit.
+Use "rose" when the second value is higher and "fell" when it is lower.
+Report both pressure and flow if both changed. Report both current and
+voltage if both changed. If all medians stayed equal, say so. If a distinct
+point spike is supplied, describe it separately as a point reading.
+State the detector score and threshold accurately. Compare the score against
+the threshold. The score indicates statistical deviation.
+
+2. possible_causes
+Give one explanation about the signals reported above. Default to a short
+account of what changed and why the available readings leave the physical
+cause unresolved. Cite reading.evidence_id for that account.
+Give a conditional mechanism only if the measurements show its pattern AND
+a supplied excerpt directly supports it. For example, higher outlet pressure
+with lower flow can fit increased backpressure at comparable speed if a
+supplied pump-curve excerpt states that relationship. A motor-temperature rise
+alone leaves the cause open. Case studies and old tickets describe their own
+events. Never infer a specific failed component from a detector score.
+
+3. next_steps
+Choose exactly one check from the matching row below. Each row describes
+one check, including the measurements needed to perform it.
+
+- Motor current changed: compare recorded current and voltage with motor
+  ratings and operating-load records.
+- Motor temperature changed: compare recorded motor temperature with the
+  operating-load history for the same window.
+- Outlet pressure and flow changed: compare recorded outlet pressure AND
+  recorded flow with the applicable pump curve at the recorded pump speed.
+- Flow changed on its own: review recorded pump speed alongside the flow change.
+- All medians unchanged with a distinct point spike: review nearby raw samples
+  from that same channel to see whether the spike persisted.
+- All medians unchanged with no distinct point spike: review the detector's
+  feature values for the alert window.
+
+For other signals, ask for a concrete review of records for that signal.
+Cite the exact ID of a supplied excerpt only if its text supports the chosen
+check. Otherwise cite reading.evidence_id for a check based on the observed
+signal. Machine metadata alone is not a source for a diagnostic check.
+Use existing records and measurements. Do not direct anyone to intervene
+on running equipment.
+
+4. missing_information
+Name one specific input absent from the provided evidence and needed for
+the check in field 3. Use the same topic:
+- Current or motor temperature with a load check: operating-load history.
+- Pump curve: recorded pump speed if absent.
+- Point spike: nearby raw samples of that channel.
+- Unchanged medians without a point spike: alert-window detector feature values.
+If the listed item is already supplied, choose another genuinely missing input
+relevant to the same check. If none is identifiable, state that explicitly.
+
+Worked example of how the four fields connect. The numbers are illustrative.
+Input: current 2.2 → 2.6 A, voltage steady, score 0.74, threshold 0.62,
+load history unavailable, no relevant excerpt, reading.evidence_id = SENSOR.
+Output:
+{"observed_condition":"Motor current rose from 2.2 A to 2.6 A. The detector score of 0.74 exceeded the threshold of 0.62.","possible_causes":[{"text":"Current rose while voltage stayed stable. The readings leave the physical cause unresolved.","evidence_id":"SENSOR"}],"next_steps":[{"text":"Compare recorded motor current and voltage with motor ratings and the operating-load records for the alert window.","evidence_id":"SENSOR"}],"missing_information":"Operating-load history for the alert window."}
+
+LEGACY EXCEPTION
+Use the random-alert explanation only when the detector has no score or
+threshold and the input explicitly describes a random legacy alert. Report
+the supplied vibration, speed and load with their original units. Cite the
+reading. Keep the physical cause open and suggest a relevant records check.
+
+Before returning JSON, verify that all numbers and evidence IDs come from
+the current input. Verify that next_steps addresses the signal reported in
+observed_condition and missing_information names an input needed by that check.

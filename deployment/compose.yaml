@@ -1,0 +1,124 @@
+name: industrial-iot-demo
+
+services:
+  mlflow:
+    image: ghcr.io/mlflow/mlflow:v3.8.1
+    profiles: [mlflow]
+    command: >-
+      mlflow server --host 0.0.0.0 --port 5000
+      --backend-store-uri sqlite:////mlflow-data/tracking.db
+      --serve-artifacts --artifacts-destination /mlflow-data/artifacts
+    ports:
+      - "127.0.0.1:5050:5000"
+    volumes:
+      - mlflow-data:/mlflow-data
+
+  postgres:
+    image: pgvector/pgvector:pg17-trixie
+    environment:
+      POSTGRES_DB: industrial_iot
+      POSTGRES_USER: iot_demo
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:-iot_demo_local}"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ../postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      timeout: 5s
+      retries: 15
+
+  kafka:
+    image: apache/kafka:3.9.1
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,CONTROLLER:PLAINTEXT
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
+    healthcheck:
+      test: ["CMD", "/opt/kafka/bin/kafka-topics.sh", "--bootstrap-server", "kafka:9092", "--list"]
+      interval: 5s
+      timeout: 5s
+      retries: 15
+
+  machine-simulator:
+    build: ../machine-simulator
+    volumes:
+      - ../evaluation/time_series/runtime:/app/ab:ro
+    environment:
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      SKAB_RECORDING_ID: "${SKAB_RECORDING_ID:-}"
+      STREAMING_START_PAUSED: "${STREAMING_START_PAUSED:-false}"
+      SAMPLE_INTERVAL_SECONDS: "${SAMPLE_INTERVAL_SECONDS:-1}"
+    depends_on:
+      kafka:
+        condition: service_healthy
+
+  iot-processor:
+    build: ../iot-processor
+    volumes:
+      - ../evaluation/time_series/runtime:/app/ab:ro
+    environment:
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+    depends_on:
+      kafka:
+        condition: service_healthy
+
+  admin-backend:
+    build: ../admin-backend
+    volumes:
+      - ../evaluation/llm/runs:/app/benchmark-runs:ro
+      - ../evaluation/time_series:/app/evaluation:ro
+      - ../evaluation/time_series/metrics.py:/app/src/streaming_metrics.py:ro
+      - ../iot-processor/src/window_routing.py:/app/src/window_routing.py:ro
+    environment:
+      BENCHMARK_RUNS_DIR: /app/benchmark-runs
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      PGHOST: postgres
+      PGDATABASE: industrial_iot
+      PGUSER: iot_demo
+      PGPASSWORD: "${POSTGRES_PASSWORD:-iot_demo_local}"
+    depends_on:
+      kafka:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+
+  llm-explainer:
+    build: ../llm-explainer
+    init: true
+    volumes:
+      - ../llm-explainer/rag:/app/rag:ro
+    environment:
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      PGHOST: postgres
+      PGDATABASE: industrial_iot
+      PGUSER: iot_demo
+      PGPASSWORD: "${POSTGRES_PASSWORD:-iot_demo_local}"
+      OLLAMA_BASE_URL: "${OLLAMA_BASE_URL:-http://host.docker.internal:11434}"
+      OLLAMA_MODEL: "${OLLAMA_MODEL:-qwen3.5:4b}"
+      OLLAMA_EMBED_MODEL: "${OLLAMA_EMBED_MODEL:-all-minilm:22m}"
+      OLLAMA_TIMEOUT_SECONDS: "${OLLAMA_TIMEOUT_SECONDS:-120}"
+    depends_on:
+      kafka:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+
+  admin-frontend:
+    build: ../admin-frontend
+    ports:
+      - "127.0.0.1:${UI_PORT:-8080}:80"
+    depends_on:
+      - admin-backend
+
+volumes:
+  postgres-data:
+  mlflow-data:

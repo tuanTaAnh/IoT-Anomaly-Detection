@@ -1,0 +1,47 @@
+.ticket-explanation-toolbar { display: flex; justify-content: flex-end; margin-bottom: 4px; }
+
+.evidence-button {
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--blue);
+  font: inherit;
+  font-size: .8rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+.evidence-button:hover { background: #edf4ff; }
+
+.evidence-dialog {
+  width: min(44rem, calc(100% - 24px));
+  max-height: 85dvh;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 11px;
+  background: var(--surface);
+  color: inherit;
+  box-shadow: 0 16px 48px #162b5040;
+  overflow-wrap: anywhere;
+}
+.evidence-dialog::backdrop { background: #15243e80; }
+.evidence-dialog > header {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 18px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+}
+.evidence-dialog h2, .evidence-summary h3 { margin: 0; font-size: 1rem; }
+.evidence-message, .evidence-summary { margin: 0; padding: 16px 18px; }
+.evidence-summary { display: grid; gap: 16px; font-size: .85rem; line-height: 1.5; }
+.evidence-summary p { margin: 5px 0 0; }
+.evidence-summary details { padding: 7px 10px; border: 1px solid var(--border); border-radius: 6px; }
+.evidence-summary section > details { margin-top: 7px; }
+.evidence-summary summary { cursor: pointer; }
+.evidence-document, .evidence-summary pre { white-space: pre-wrap; }

@@ -1,0 +1,9 @@
+ipykernel==6.30.1
+joblib==1.5.2
+matplotlib==3.10.7
+nbclient==0.10.2
+nbformat==5.10.4
+numpy==2.3.5
+pandas==2.3.3
+scikit-learn==1.7.2
+mlflow==3.8.1

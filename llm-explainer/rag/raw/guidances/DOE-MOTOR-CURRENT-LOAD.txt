@@ -1,0 +1,3 @@
+Interpreting current in relation to supply voltage
+
+Rated full-load current assumes the nameplate voltage. The same load can draw a different current when the supply voltage changes. To interpret a change in amperage, compare the recorded voltage and current with the motor ratings and available load information.

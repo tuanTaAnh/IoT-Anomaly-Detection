@@ -1,0 +1,3 @@
+Possible contributors to motor overheating
+
+ABB lists excessive load and restricted cooling airflow among possible explanations when a running motor overheats. Dirt can obstruct the ventilation openings. Review available operating-load and ventilation records. A temperature increase alone does not establish overheating or identify the cause.
